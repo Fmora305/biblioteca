@@ -1,0 +1,455 @@
+{
+  "info": {
+    "name": "BiblioGest API - QA Suite",
+    "description": "Colección completa de pruebas CRUD, reglas de negocio (stock/transacciones), integridad referencial y control de errores HTTP.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api", "type": "string" },
+    { "key": "libroId", "value": "", "type": "string" },
+    { "key": "libroAgotadoId", "value": "", "type": "string" },
+    { "key": "usuarioId", "value": "", "type": "string" },
+    { "key": "prestamoId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Servicio activo', () => pm.expect(json.ok).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Listar Libros (GET)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/libros"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('Retorna arreglo', () => pm.expect(json).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Crear Libro Válido (POST 201)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"978-0134494166\",\n  \"titulo\": \"Clean Architecture\",\n  \"autor\": \"Robert C. Martin\",\n  \"editorial\": \"Prentice Hall\",\n  \"anio_publicacion\": 2017,\n  \"stock\": 2\n}"
+        },
+        "url": "{{baseUrl}}/libros"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.expect(json).to.have.property('id_libro');",
+              "pm.collectionVariables.set('libroId', String(json.id_libro));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Crear Libro Duplicado ISBN (POST 409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"978-0134494166\",\n  \"titulo\": \"Clean Architecture Copia\",\n  \"autor\": \"Robert C. Martin\",\n  \"editorial\": \"Prentice Hall\",\n  \"anio_publicacion\": 2017,\n  \"stock\": 1\n}"
+        },
+        "url": "{{baseUrl}}/libros"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409 Conflicto', () => pm.response.to.have.status(409));",
+              "pm.test('Incluye error', () => pm.expect(pm.response.json()).to.have.property('error'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Crear Libro Inválido Stock Negativo (POST 400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"978-9999999991\",\n  \"titulo\": \"Libro Inválido\",\n  \"autor\": \"Autor X\",\n  \"editorial\": \"Editorial Y\",\n  \"anio_publicacion\": 2020,\n  \"stock\": -3\n}"
+        },
+        "url": "{{baseUrl}}/libros"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Obtener Libro por ID (GET 200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/libros/{{libroId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().id_libro).to.eql(Number(pm.collectionVariables.get('libroId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Obtener Libro Inexistente (GET 404)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/libros/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Actualizar Libro (PUT 200)",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"978-0134494166\",\n  \"titulo\": \"Clean Architecture (Ed. Revisada)\",\n  \"autor\": \"Robert C. Martin\",\n  \"editorial\": \"Prentice Hall\",\n  \"anio_publicacion\": 2018,\n  \"stock\": 1\n}"
+        },
+        "url": "{{baseUrl}}/libros/{{libroId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json().stock).to.eql(1);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Crear Libro con Stock 0 (POST 201)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"isbn\": \"978-0201633610\",\n  \"titulo\": \"Design Patterns\",\n  \"autor\": \"GoF\",\n  \"editorial\": \"Addison-Wesley\",\n  \"anio_publicacion\": 1994,\n  \"stock\": 0\n}"
+        },
+        "url": "{{baseUrl}}/libros"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('libroAgotadoId', String(pm.response.json().id_libro));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Crear Usuario Válido (POST 201)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Laura Gómez\",\n  \"documento\": \"1099887766\",\n  \"correo\": \"laura.gomez@correo.com\",\n  \"telefono\": \"3150001122\"\n}"
+        },
+        "url": "{{baseUrl}}/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('usuarioId', String(pm.response.json().id_usuario));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Crear Usuario Correo Inválido (POST 400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Pedro Test\",\n  \"documento\": \"1099887799\",\n  \"correo\": \"correo-no-valido\",\n  \"telefono\": \"3150001199\"\n}"
+        },
+        "url": "{{baseUrl}}/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Crear Usuario Duplicado (POST 409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Laura Gómez Duplicada\",\n  \"documento\": \"1099887766\",\n  \"correo\": \"laura.gomez@correo.com\",\n  \"telefono\": \"3150001122\"\n}"
+        },
+        "url": "{{baseUrl}}/usuarios"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Crear Préstamo Válido y Descontar Stock (POST 201)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_libro\": {{libroId}},\n  \"id_usuario\": {{usuarioId}},\n  \"fecha_prestamo\": \"2026-12-23\",\n  \"fecha_devolucion_prevista\": \"2026-12-30\"\n}"
+        },
+        "url": "{{baseUrl}}/prestamos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+              "const json = pm.response.json();",
+              "pm.expect(json.estado).to.eql('activo');",
+              "pm.collectionVariables.set('prestamoId', String(json.id_prestamo));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Bloquear Préstamo Sin Stock (POST 409)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_libro\": {{libroAgotadoId}},\n  \"id_usuario\": {{usuarioId}},\n  \"fecha_prestamo\": \"2026-12-23\",\n  \"fecha_devolucion_prevista\": \"2026-12-30\"\n}"
+        },
+        "url": "{{baseUrl}}/prestamos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409 Sin Stock', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Fechas Inválidas en Préstamo (POST 400)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id_libro\": {{libroId}},\n  \"id_usuario\": {{usuarioId}},\n  \"fecha_prestamo\": \"2026-12-30\",\n  \"fecha_devolucion_prevista\": \"2026-12-20\"\n}"
+        },
+        "url": "{{baseUrl}}/prestamos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Listar Préstamos con JOIN (GET 200)",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/prestamos"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "pm.expect(pm.response.json()).to.be.an('array');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Devolver Préstamo y Reponer Stock (PATCH 200)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fecha_devolucion_real\": \"2026-12-24\"\n}"
+        },
+        "url": "{{baseUrl}}/prestamos/{{prestamoId}}/devolver"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.expect(json.estado).to.eql('devuelto');",
+              "pm.expect(json.fecha_devolucion_real).to.eql('2026-12-24');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Devolver Préstamo Ya Devuelto (PATCH 409)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/prestamos/{{prestamoId}}/devolver"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Bloquear Borrado de Libro con Préstamos (DELETE 409)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/libros/{{libroId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409 FK en uso', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Limpieza: Eliminar Préstamo de Prueba (DELETE 200)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/prestamos/{{prestamoId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
